@@ -23,10 +23,12 @@ FROM python:3.15-slim
 
 WORKDIR /app
 
-# Install runtime dependencies only
+# Install runtime dependencies only.
+# apt-get upgrade pulls in Debian security fixes that are newer than the base image.
+# Privilege dropping uses setpriv (util-linux, already in the base image) instead of gosu.
 RUN apt-get update \
+	&& apt-get upgrade -y \
 	&& apt-get install -y --no-install-recommends \
-		gosu \
 		default-mysql-client \
 		libpq5 \
 		curl \

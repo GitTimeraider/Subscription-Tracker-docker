@@ -210,7 +210,7 @@ chmod 755 ./data
 | Security Feature | Standard Mode | Read-Only Mode | User Directive |
 |------------------|---------------|----------------|----------------|
 | Read-Only Root FS | ⚠️ Optional | ✅ Required | ✅ Compatible |
-| No Privilege Escalation | ⚠️ Uses gosu | ✅ Native | ✅ Native |
+| No Privilege Escalation | ⚠️ Uses setpriv | ✅ Native | ✅ Native |
 | User Creation | ✅ Dynamic | ❌ None | ❌ None |
 | PUID/GUID Support | ✅ Full | ⚠️ Via --user | ⚠️ Via --user |
 | Security Scanners | ⚠️ May flag | ✅ Clean | ✅ Clean |
