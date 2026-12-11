@@ -261,7 +261,7 @@ docker run -d \
    ghcr.io/gittimeraider/subscription-tracker:latest
 ```
 
-On container start an unprivileged user matching those IDs is created/updated and the process is dropped to it using `gosu`.
+On container start an unprivileged user matching those IDs is created/updated and the process is dropped to it using `setpriv` (util-linux).
 
 ### Running Without Root (`--user` / `user:`)
 

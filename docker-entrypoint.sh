@@ -14,6 +14,26 @@ GUID=${PGID:-${GUID:-1000}}
 APP_USER=${USER:-appuser}
 APP_GROUP=${GROUP:-appgroup}
 
+# Run a command as another UID:GID (replacement for gosu, using util-linux setpriv).
+# Usage: run_as UID:GID command [args...]   (runs as a child process)
+#        exec_as UID:GID command [args...]  (replaces the current shell)
+_setpriv_cmd() {
+    local spec="$1"; shift
+    local uid="${spec%%:*}"
+    local gid="${spec##*:}"
+    local home
+    home=$(getent passwd "$uid" | cut -d: -f6)
+    SETPRIV_CMD=(env HOME="${home:-/app}" setpriv --reuid="$uid" --regid="$gid" --clear-groups -- "$@")
+}
+run_as() {
+    _setpriv_cmd "$@"
+    "${SETPRIV_CMD[@]}"
+}
+exec_as() {
+    _setpriv_cmd "$@"
+    exec "${SETPRIV_CMD[@]}"
+}
+
 # Function to check if the root filesystem itself is mounted read-only (used for log wording only)
 is_root_fs_readonly() {
     awk '$2 == "/" { print $4 }' /proc/mounts 2>/dev/null | grep -qE '(^|,)ro(,|$)'
@@ -87,7 +107,7 @@ setup_user_mapping() {
         echo "📋 User directive mode: Running as $(id -u):$(id -g)"
         echo "ℹ️ PUID/GUID variables ignored in user directive mode"
         echo "✅ Using container's current user for all operations"
-        # Don't try to change users or use gosu
+        # Don't try to change users or drop privileges
         APP_USER="$(id -u)"
         APP_GROUP="$(id -g)"
         
@@ -233,7 +253,7 @@ ensure_writable_dirs() {
                 
                 # Test database write capability
                 if command -v sqlite3 >/dev/null 2>&1; then
-                    if ! gosu "$target_uid:$target_gid" sqlite3 /app/instance/subscriptions.db "CREATE TABLE IF NOT EXISTS permission_test (id INTEGER); DROP TABLE IF EXISTS permission_test;" 2>/dev/null; then
+                    if ! run_as "$target_uid:$target_gid" sqlite3 /app/instance/subscriptions.db "CREATE TABLE IF NOT EXISTS permission_test (id INTEGER); DROP TABLE IF EXISTS permission_test;" 2>/dev/null; then
                         echo "⚠️ Database write test failed - attempting repair"
                         # Try to fix any corruption or permission issues
                         chown "$target_uid:$target_gid" /app/instance/subscriptions.db*
@@ -363,7 +383,7 @@ init_database() {
                 echo "🔍 Testing database integrity and write capability..."
                 
                 # Test as the target user
-                if gosu "$target_uid:$target_gid" python3 -c "
+                if run_as "$target_uid:$target_gid" python3 -c "
 import sqlite3
 import sys
 try:
@@ -384,7 +404,7 @@ except Exception as e:
                     echo "⚠️ Database write test failed - attempting repair"
                     
                     # Try to fix any WAL mode issues
-                    gosu "$target_uid:$target_gid" python3 -c "
+                    run_as "$target_uid:$target_gid" python3 -c "
 import sqlite3
 try:
     conn = sqlite3.connect('$db_file')
@@ -404,7 +424,7 @@ except Exception as e:
                 echo "📝 No existing database - will be created with proper permissions"
                 
                 # Pre-create database with correct ownership
-                gosu "$target_uid:$target_gid" python3 -c "
+                run_as "$target_uid:$target_gid" python3 -c "
 import sqlite3
 import os
 db_path = '$db_file'
@@ -559,7 +579,7 @@ main() {
         echo "🔽 Dropping privileges to ${APP_USER}:${APP_GROUP}"
         # Start validation in background
         (sleep 5 && validate_database "$@") &
-        exec gosu ${APP_USER}:${APP_GROUP} "$@"
+        exec_as "${APP_USER}:${APP_GROUP}" "$@"
         
     else
         echo "▶️ Running with current user privileges $(id -u):$(id -g)"
