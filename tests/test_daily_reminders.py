@@ -10,15 +10,9 @@ Covers:
 - Timezone-aware scheduling (notification sent in the user's local timezone)
 """
 
-import os
 import pytest
 from datetime import datetime, timedelta, timezone, date
 from unittest.mock import patch, MagicMock
-
-os.environ.setdefault("SECRET_KEY", "test-secret-key")
-# Use a file-backed SQLite DB so Flask-SQLAlchemy's pool settings are valid in tests
-_TEST_DB_PATH = "/tmp/test_daily_reminders.db"
-os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB_PATH}"
 
 # ---------------------------------------------------------------------------
 # Test date constants
@@ -41,14 +35,6 @@ SUB_END_DATE = date(2026, 4, 6)   # Subscription expiry date (5 days from DAY1)
 @pytest.fixture(scope="module")
 def app():
     """Create a Flask application configured for testing."""
-    import importlib
-    import app as app_pkg
-
-    # Force re-import so that the DATABASE_URL env var above takes effect before
-    # the config module caches the connection string.
-    importlib.reload(importlib.import_module("config"))
-    importlib.reload(app_pkg)
-
     from app import create_app, db as _db
 
     _app = create_app()
@@ -60,9 +46,8 @@ def app():
 
     yield _app
 
-    # Cleanup the test database file after the test session
-    if os.path.exists(_TEST_DB_PATH):
-        os.remove(_TEST_DB_PATH)
+    with _app.app_context():
+        _db.engine.dispose()
 
 
 @pytest.fixture()
