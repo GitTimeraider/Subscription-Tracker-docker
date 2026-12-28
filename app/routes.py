@@ -284,11 +284,11 @@ def dashboard():
         total_yearly = 0
         flash('Exchange rates temporarily unavailable. Costs may not be accurate.', 'warning')
     
-    categories = db.session.query(Subscription.category.distinct()).filter_by(user_id=current_user.id).all()
+    categories = db.session.query(Subscription.category).distinct().filter_by(user_id=current_user.id).all()
     categories = [cat[0] for cat in categories if cat[0]]
-    billing_cycles = db.session.query(Subscription.billing_cycle.distinct()).filter_by(user_id=current_user.id).all()
+    billing_cycles = db.session.query(Subscription.billing_cycle).distinct().filter_by(user_id=current_user.id).all()
     billing_cycles = [bc[0] for bc in billing_cycles if bc[0]]
-    payment_types = db.session.query(PaymentMethod.payment_type.distinct()) \
+    payment_types = db.session.query(PaymentMethod.payment_type).distinct() \
         .join(Subscription, Subscription.payment_method_id == PaymentMethod.id) \
         .filter(Subscription.user_id == current_user.id).all()
     payment_types = [pt[0] for pt in payment_types if pt[0]]
