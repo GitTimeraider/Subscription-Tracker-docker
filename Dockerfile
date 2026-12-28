@@ -3,18 +3,7 @@ FROM python:3.15-slim as builder
 
 WORKDIR /app
 
-# Install build dependencies
-RUN apt-get update \
-	&& apt-get install -y --no-install-recommends \
-		build-essential \
-		default-libmysqlclient-dev \
-		libpq-dev \
-		pkg-config \
-		gcc \
-		python3-dev \
-	&& rm -rf /var/lib/apt/lists/*
-
-# Install Python dependencies
+# Install Python dependencies (all ship prebuilt wheels, so no compiler or DB headers are needed)
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
@@ -29,8 +18,6 @@ WORKDIR /app
 RUN apt-get update \
 	&& apt-get upgrade -y \
 	&& apt-get install -y --no-install-recommends \
-		default-mysql-client \
-		libpq5 \
 		curl \
 	&& rm -rf /var/lib/apt/lists/*
 
